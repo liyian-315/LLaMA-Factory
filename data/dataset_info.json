@@ -730,5 +730,14 @@
       "prompt": "content"
     },
     "folder": "python"
+  },
+  "sensitivity_fixed": {
+    "file_name": "my_dataset_fixed.jsonl",
+    "formatting": "alpaca",
+    "columns": {
+      "prompt": "instruction",
+      "query": "input",
+      "response": "output"
+    }
   }
 }

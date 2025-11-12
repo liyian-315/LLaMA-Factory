@@ -1,0 +1,90 @@
+### model
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+trust_remote_code: true
+
+### Method
+stage: sft                      # 训练阶段 (Supervised Fine-Tuning)
+do_train: true                  # 执行训练
+finetuning_type: lora           # 使用 LoRA 微调
+lora_rank: 8                    # LoRA 秩 (推荐: 8-16, 越高效果越好但显存占用越多)
+lora_alpha: 16                  # LoRA 缩放系数 (通常设为 rank 的 2 倍)
+lora_dropout: 0.05              # LoRA Dropout (防止过拟合)
+lora_target: all                # 对所有支持的层应用 LoRA
+# lora_target: q_proj,v_proj    # 或者只对特定层应用 (显存更节省)
+
+### Dataset
+dataset: sensitivity_fixed      # 使用修正后的数据集
+template: qwen                  # 使用 Qwen 模板
+cutoff_len: 2048                # 最大序列长度 (根据实际数据情况, 数据较短可设为 1024)
+max_samples: 30000              # 最大训练样本数 (快速验证用 10000, 完整训练用 66451)
+overwrite_cache: true           # 覆盖缓存 (修改数据集后需设为 true)
+preprocessing_num_workers: 16   # 数据预处理进程数 (根据 CPU 核心数调整)
+
+### Output
+output_dir: saves/sensitivity-qwen-7b-lora  # 模型保存路径
+logging_steps: 10               # 每 10 步记录一次日志
+save_steps: 500                 # 每 500 步保存一次检查点
+save_total_limit: 3             # 最多保留 3 个检查点 (节省磁盘空间)
+plot_loss: true                 # 绘制 loss 曲线
+overwrite_output_dir: true      # 覆盖输出目录(如果已存在)
+save_only_model: false          # 保存完整检查点 (包括优化器, 用于恢复训练)
+report_to: tensorboard          # 使用 TensorBoard 记录训练指标
+# report_to: wandb              # 或者使用 wandb (需要先运行: wandb login)
+
+### Training
+per_device_train_batch_size: 8  # 每个设备的训练批次大小 (根据显存调整)
+# 显存参考:
+# - 24GB (RTX 3090/4090): batch_size=4-8
+# - 40GB (A100): batch_size=8-16
+# - 16GB (RTX 4060Ti): batch_size=2-4
+gradient_accumulation_steps: 8  # 梯度累积步数 (有效 batch = 4 * 4 = 16)
+learning_rate: 5.0e-5           # 学习率 (LoRA 通常用 5e-5 到 1e-4)
+num_train_epochs: 3.0           # 训练轮数 (建议 2-5 轮)
+lr_scheduler_type: cosine       # 学习率调度器 (cosine 是常用选择)
+warmup_ratio: 0.05              # 预热步数比例 (前 5% 步数学习率线性增长)
+bf16: true                      # 使用 BF16 混合精度 (Ampere+ GPU, 如 A100/RTX 30/40系列)
+# fp16: true                    # 如果不支持 bf16, 则使用 fp16
+ddp_timeout: 180000000          # 分布式训练超时时间
+gradient_checkpointing: true    # 梯度检查点 (节省显存但会稍微降低速度)
+
+### Evaluation
+val_size: 0.05                  # 验证集比例 (5% = 约 3,300 条)
+per_device_eval_batch_size: 4   # 验证批次大小
+eval_strategy: steps            # 按步数评估
+eval_steps: 500                 # 每 500 步评估一次
+load_best_model_at_end: true    # 训练结束时加载最优模型
+metric_for_best_model: loss     # 使用 loss 作为最优模型的评判标准
+
+### 可选: 高级优化器设置 (根据需要启用)
+# optim: adamw_torch             # 优化器 (默认即可)
+# weight_decay: 0.01             # 权重衰减 (防止过拟合)
+# max_grad_norm: 1.0             # 梯度裁剪 (防止梯度爆炸)
+# neftune_noise_alpha: 5         # NEFTune 噪声系数 (可能提升性能, 建议尝试)
+
+### 可选: 量化训练 (如果显存不足)
+# quantization_bit: 4            # 4-bit 量化 (QLoRA)
+# quantization_type: nf4         # 量化类型
+
+### 可选: 分布式训练配置
+# deepspeed: examples/deepspeed/ds_z3_config.json  # DeepSpeed ZeRO-3 配置
+
+### 可选: 恢复训练
+# resume_from_checkpoint: saves/sensitivity-qwen-7b-lora/checkpoint-500  # 从检查点恢复
+
+### ============================================================================
+### 使用命令 (根据实际情况调整)
+### ============================================================================
+# 单卡训练:
+#   CUDA_VISIBLE_DEVICES=0 llamafactory-cli train examples/train_lora/sensitivity_lora_sft.yaml
+#
+# 多卡训练 (自动使用 DDP):
+#   CUDA_VISIBLE_DEVICES=0,1,2,3 llamafactory-cli train examples/train_lora/sensitivity_lora_sft.yaml
+#
+# 命令行覆盖参数:
+#   llamafactory-cli train examples/train_lora/sensitivity_lora_sft.yaml \
+#     max_samples=10000 \
+#     num_train_epochs=2
+#
+# 查看 TensorBoard:
+#   tensorboard --logdir saves/sensitivity-qwen-7b-lora
+### ============================================================================

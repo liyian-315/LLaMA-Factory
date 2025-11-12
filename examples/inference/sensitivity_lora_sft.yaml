@@ -1,0 +1,41 @@
+### ============================================================================
+### 敏感信息分类模型 - 推理配置
+### 用于加载训练好的 LoRA 模型进行测试和推理
+### ============================================================================
+
+### Model 配置
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct        # 基座模型路径 (必须与训练时一致)
+adapter_name_or_path: saves/sensitivity-qwen-7b-lora  # LoRA 适配器路径
+template: qwen                                       # 对话模板 (必须与训练时一致)
+finetuning_type: lora                                # 微调类型
+
+### Generation 配置
+do_sample: false                    # 不使用采样 (确定性输出, 适合分类任务)
+temperature: 0.1                    # 温度 (接近 0 时输出更确定)
+top_p: 0.9                          # Top-p 采样
+top_k: 50                           # Top-k 采样
+max_new_tokens: 512                 # 最大生成 token 数 (JSON 输出通常不需要太长)
+repetition_penalty: 1.0             # 重复惩罚
+
+### ============================================================================
+### 使用方法
+### ============================================================================
+# 1. 交互式测试:
+#    llamafactory-cli chat examples/inference/sensitivity_lora_sft.yaml
+#
+#    然后输入测试文本, 例如:
+#    User> 张三的身份证号是130102199001011234，银行卡号6222021234567890
+#
+# 2. API 推理服务:
+#    llamafactory-cli api examples/inference/sensitivity_lora_sft.yaml \
+#      infer_backend=vllm \
+#      vllm_enforce_eager=true
+#
+#    然后可以通过 HTTP 调用:
+#    curl http://localhost:8000/v1/chat/completions \
+#      -H "Content-Type: application/json" \
+#      -d '{
+#        "model": "sensitivity",
+#        "messages": [{"role": "user", "content": "张三的工资为25000元"}]
+#      }'
+### ============================================================================
